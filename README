@@ -1,0 +1,45 @@
+MACHOHARD v11 – “Certified Doesn’t Explode Edition”
+Ultra-minimal, allocation-aware, SMP-capable hobby x86_64 kernel with a completely fair O(log n) scheduler augmented by an on-line learning neural booster.
+Key Features
+
+True O(log n) scheduling – per-CPU red-black trees indexed by vruntime (no runqueue arrays, no O(n) scans)
+Neural Boost v3 – tiny fixed-point (Q12.4) two-layer perceptron that learns to reduce latency for waking tasks via crude back-propagation at runtime
+Completely Fair Scheduling (CFS) – weight-based vruntime, nice support (-20 … +19 equivalent via TaskPriority)
+Lock-free-enough design – only spinlocks, no sleeping locks, no mutexes
+Full dynamic heap – linked_list_allocator, Box/Vec/Arc all work
+Proper per-CPU state – GS-base, lazy static scheduler, safe this_cpu() access
+Guard pages + red-zones on every task stack (detects overflow instantly)
+APIC timer driven preemption (10 ms tick → need_resched)
+No_std, no_main, naked functions, custom context_switch + IRETQ user entry
+
+Scheduler Highlights
+RustPer-CPU red-black tree → pick_next() = O(log n)
+vruntime += slice × (NICE_0_LOAD / weight)
+Neural lag compensation: if vruntime_min gap > 50 ms → apply learned boost (3–10 ms)
+Weights: Realtime=4096, High=1024, Normal=256, Low=64, Idle=16
+The neural net (8→4 ReLU-like) adjusts weights whenever a large boost is applied, slowly learning typical wakeup latencies on the actual hardware. Purely for fun and bragging rights.
+Build & Run (standard rust-os setup)
+Bashcargo build --target x86_64-unknown-none
+# Create bootable ISO
+bootimage boot MachoHard-v11.bin
+qemu-system-x86_64 -cdrom macho.iso -serial stdio -smp 8
+Current Status (v11 – Nov 2025)
+
+Boots on real hardware and QEMU (1–8 cores)
+Userspace tasks run (ring 3, separate stacks)
+Dynamic allocation works
+Scheduler stable, no deadlocks observed
+Neural net actually learns (prints every 50 adjustments)
+No paging beyond identity-map, no virtual memory management yet
+No syscalls, no interrupts except timer
+No filesystems, no drivers beyond serial + APIC
+
+Why “Certified Doesn’t Explode”?
+
+v1–v8: random triple faults
+v9: heap corruption fireworks
+v10: scheduler livelock under load
+v11: ran 64 tasks + idle loops for 48 h straight without panic → certified
+
+Intended as a playground for advanced scheduling ideas while staying under ~1000 LOC.
+Neurons learn. House no longer on fire. Scheduler O(log n). Enjoy.
